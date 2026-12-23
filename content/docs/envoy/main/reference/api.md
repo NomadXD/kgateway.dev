@@ -224,6 +224,22 @@ _Appears in:_
 | `headersToClientOnSuccess` _string array_ | HeadersToClientOnSuccess specifies which headers from the authorization response<br />should be forwarded back to the downstream client when the request is allowed.<br />Maps to Envoy's allowed_client_headers_on_success.<br />Common examples: ["set-cookie", "x-auth-token"] |  |  |
 
 
+#### AutoSni
+
+
+
+AutoSni sets the SNI of new connections to the backend from the request.
+
+
+
+_Appears in:_
+- [TLS](#tls)
+
+| Field | Description | Default | Validation |
+| --- | --- | --- | --- |
+| `header` _[HeaderName](#headername)_ | Header names the request header whose value is sent as the SNI.<br />If unset, or if the request has no such header or it is empty, the<br />request's host (the Host or :authority header) is sent. |  |  |
+
+
 #### AwsAddressType
 
 _Underlying type:_ _string_
@@ -708,6 +724,8 @@ _Appears in:_
 
 
 
+
+
 #### CommonGrpcService
 
 
@@ -752,6 +770,27 @@ _Appears in:_
 | `maxHeadersCount` _integer_ | Specifies the maximum number of response headers that the upstream connection will accept<br />from the backend. Must be at least 1. If not specified, the default of 100 is used.<br />To configure the maximum number of headers accepted in downstream requests, use<br />ListenerPolicy.spec.default.httpSettings.maxHeadersCount. |  | Minimum: 1 <br /> |
 | `maxStreamDuration` _[Duration](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.31/#duration-v1-meta)_ | Total duration to keep alive an HTTP request/response stream. If the time limit is reached the stream will be<br />reset independent of any other timeouts. If not specified, this value is not set. |  | MaxLength: 32 <br />Type: string <br /> |
 | `maxRequestsPerConnection` _integer_ | Maximum requests for a single upstream connection.<br />If set to 0 or unspecified, defaults to unlimited. |  | Minimum: 0 <br /> |
+
+
+#### CommonHttpService
+
+
+
+Common HTTP service configuration created by setting `http_service` as the OTLP exporter transport.
+Ref: https://www.envoyproxy.io/docs/envoy/latest/api-v3/config/core/v3/http_service.proto
+
+
+
+_Appears in:_
+- [CommonAccessLogHttpService](#commonaccessloghttpservice)
+- [OpenTelemetryTracingConfig](#opentelemetrytracingconfig)
+
+| Field | Description | Default | Validation |
+| --- | --- | --- | --- |
+| `backendRef` _[BackendRef](https://gateway-api.sigs.k8s.io/reference/api-spec/main/spec/#backendref)_ | The backend HTTP service. Must have a resolvable hostname: a Kubernetes Service, or, for<br />an external endpoint not fronted by a Kubernetes Service (e.g. a SaaS OTLP collector), a<br />kgateway Backend of type Static.<br />To send the request over TLS with custom CA/SAN/mTLS settings, attach a BackendTLSPolicy<br />or BackendConfigPolicy. |  |  |
+| `path` _string_ | The path to use for the OTLP/HTTP request.<br />Defaults to the standard OTLP path (`/v1/logs` for access logs, `/v1/traces` for tracing).<br />Override this if the collector endpoint is exposed at a different path. |  | MaxLength: 2048 <br />Pattern: `^/[-a-zA-Z0-9@:%.+~#?&/=_]+$` <br /> |
+| `timeout` _[Duration](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.31/#duration-v1-meta)_ | The timeout for the HTTP request. Defaults to 2s if not set. |  | MaxLength: 32 <br />Type: string <br /> |
+| `requestHeadersToAdd` _[HeaderValue](#headervalue) array_ | Additional request headers to add to each request sent to the HTTP service. |  |  |
 
 
 #### ComparisonFilter
@@ -1211,7 +1250,6 @@ ExtAuthBufferSettings configures how the request body should be buffered.
 
 
 _Appears in:_
-- [ExtAuthPolicy](#extauthpolicy)
 - [ExtAuthProvider](#extauthprovider)
 
 | Field | Description | Default | Validation |
@@ -1239,7 +1277,7 @@ _Appears in:_
 | Field | Description | Default | Validation |
 | --- | --- | --- | --- |
 | `extensionRef` _[NamespacedObjectReference](#namespacedobjectreference)_ | ExtensionRef references the GatewayExtension that should be used for auth. |  |  |
-| `withRequestBody` _[ExtAuthBufferSettings](#extauthbuffersettings)_ | WithRequestBody allows the request body to be buffered and sent to the auth service.<br />Warning buffering has implications for streaming and therefore performance. |  |  |
+| `withRequestBody` _[ExtAuthRouteBufferSettings](#extauthroutebuffersettings)_ | WithRequestBody overrides how the request body is buffered and sent to the<br />auth service referenced by extensionRef, on the routes this policy applies to.<br />Set maxRequestBytes to buffer the body, or disable to turn off buffering that<br />the GatewayExtension enables.<br />Warning buffering has implications for streaming and therefore performance. |  |  |
 | `contextExtensions` _object (keys:string, values:string)_ | Additional context for the auth service. |  |  |
 | `disable` _[PolicyDisable](#policydisable)_ | Disable all external auth filters.<br />Can be used to disable external auth policies applied at a higher level in the config hierarchy. |  |  |
 
@@ -1265,6 +1303,29 @@ _Appears in:_
 | `withRequestBody` _[ExtAuthBufferSettings](#extauthbuffersettings)_ | WithRequestBody allows the request body to be buffered and sent to the auth service.<br />Warning: buffering has implications for streaming and therefore performance. |  |  |
 | `statusOnError` _integer_ | StatusOnError sets the HTTP status response code that is returned to the client when the<br />auth server returns an error or cannot be reached. Must be one of the status codes<br />that Envoy defines (envoy.type.v3.StatusCode): 100, 200-208, 226, 300-305, 307, 308,<br />400-417, 421-424, 426, 428, 429, 431, 500-508, 510 or 511.<br />The default matches the deny response code of 403 Forbidden. | 403 | Enum: [100 200 201 202 203 204 205 206 207 208 226 300 301 302 303 304 305 307 308 400 401 402 403 404 405 406 407 408 409 410 411 412 413 414 415 416 417 421 422 423 424 426 428 429 431 500 501 502 503 504 505 506 507 508 510 511] <br /> |
 | `statPrefix` _string_ | StatPrefix is an optional prefix to include when emitting stats from the extauthz filter,<br />enabling different instances of the filter to have unique stats. |  | MinLength: 1 <br /> |
+
+
+#### ExtAuthRouteBufferSettings
+
+
+
+ExtAuthRouteBufferSettings configures request body buffering for one ext auth
+provider on the routes a TrafficPolicy applies to. Exactly one of maxRequestBytes
+or disable must be set.
+
+
+It has no packAsBytes: Envoy reads that setting only from the GatewayExtension.
+
+
+
+_Appears in:_
+- [ExtAuthPolicy](#extauthpolicy)
+
+| Field | Description | Default | Validation |
+| --- | --- | --- | --- |
+| `maxRequestBytes` _integer_ | MaxRequestBytes sets the maximum size of a message body to buffer.<br />Requests exceeding this size will receive HTTP 413 and not be sent to the auth service. |  | Minimum: 1 <br /> |
+| `allowPartialMessage` _boolean_ | AllowPartialMessage determines if partial messages should be allowed.<br />When true, requests will be sent to the auth service even if they exceed maxRequestBytes.<br />The default behavior is false. |  |  |
+| `disable` _[PolicyDisable](#policydisable)_ | Disable turns off request body buffering that the GatewayExtension enables.<br />The auth check then runs on headers alone: the request body is not sent to<br />the auth service, and the GatewayExtension's maxRequestBytes limit does not<br />apply. Use it for routes that carry large or streaming bodies.<br /><br />Unlike extAuth.disable, this follows normal policy priority: a policy that<br />wins the merge for this provider replaces it, together with its<br />contextExtensions. |  |  |
 
 
 #### ExtGrpcService
@@ -1816,7 +1877,7 @@ _Appears in:_
 
 | Field | Description | Default | Validation |
 | --- | --- | --- | --- |
-| `statsForAllMethods` _boolean_ | StatsForAllMethods enables emitting stats for every gRPC method seen on the<br />listener. Mutually exclusive with methodAllowlist. |  |  |
+| `statsForAllMethods` _boolean_ | StatsForAllMethods enables emitting stats for every gRPC method seen on the<br />listener. Mutually exclusive with methodAllowlist.<br /><br />Every distinct method name that a client sends creates a new set of stats,<br />and Envoy never frees them, so clients can grow proxy memory and the<br />/metrics output without bound by sending made-up method names. Envoy<br />documents this option as safe only when all clients are trusted. For a<br />listener that untrusted clients can reach, use methodAllowlist instead.<br />Only requests that a route sends to a backend are counted, so a listener<br />whose GRPCRoutes match only exact service and method pairs creates stats<br />for those names alone. |  |  |
 | `methodAllowlist` _string array_ | MethodAllowlist entries are fully-qualified gRPC methods, e.g. "/pkg.Service/Method".<br />Only methods in this list get per-method stats. Mutually exclusive with statsForAllMethods. |  | MaxItems: 128 <br />MinItems: 1 <br /> |
 | `enableUpstreamStats` _boolean_ | EnableUpstreamStats emits a histogram for the upstream (wire) latency of each request. |  |  |
 
@@ -2028,11 +2089,13 @@ Ref: https://www.envoyproxy.io/docs/envoy/latest/api-v3/config/core/v3/base.prot
 
 _Appears in:_
 - [CommonAccessLogGrpcService](#commonaccessloggrpcservice)
+- [CommonAccessLogHttpService](#commonaccessloghttpservice)
 - [CommonGrpcService](#commongrpcservice)
+- [CommonHttpService](#commonhttpservice)
 
 | Field | Description | Default | Validation |
 | --- | --- | --- | --- |
-| `key` _string_ | Header name. |  |  |
+| `key` _string_ | Header name. |  | MinLength: 1 <br /> |
 | `value` _string_ | Header value. |  |  |
 
 
@@ -2523,7 +2586,7 @@ _Appears in:_
 
 | Field | Description | Default | Validation |
 | --- | --- | --- | --- |
-| `clientCertificateValidation` _[ClientCertificateValidationConfig](#clientcertificatevalidationconfig)_ | ClientCertificateValidation configures mutual TLS (mTLS) client certificate validation for the listener.<br />This enables per-listener configuration of CA certificates for client certificate validation,<br />allowing different listeners on the same port to enforce different mTLS trust boundaries.<br />When configured on a ListenerPolicy targeting a specific listener (via sectionName),<br />it overrides any Gateway-level mTLS configuration for that listener.<br />When configured on a ListenerPolicy targeting the whole Gateway (no sectionName), it applies to<br />every TLS-terminating listener of the Gateway, including those of attached ListenerSets, and it<br />overrides the Gateway's spec.tls.frontend validation (default and perPort) for those listeners.<br />A ListenerPolicy targeting a specific listener takes precedence over it, even when that policy's CA<br />certificates cannot be fetched: if it requires client certificates the listener fails, otherwise the<br />Gateway's spec.tls.frontend validation applies to the listener.<br />CA certificate references without a namespace are resolved in the ListenerPolicy's namespace.<br /><br />Security Note: Per-listener CA certificate validation can be bypassed in scenarios where<br />wildcard listeners (e.g., *.example.com) overlap with more specific hostnames on the same port,<br />due to TLS connection coalescing. For deployments with non-overlapping hostnames per listener,<br />this security concern does not apply. See GEP-91 and GEP-3567 for more details.<br />Reference: https://gateway-api.sigs.k8s.io/geps/gep-91/<br />Reference: https://github.com/kubernetes-sigs/gateway-api/issues/3567 |  |  |
+| `clientCertificateValidation` _[ClientCertificateValidationConfig](#clientcertificatevalidationconfig)_ | ClientCertificateValidation configures mutual TLS (mTLS) client certificate validation for the listener.<br />This enables per-listener configuration of CA certificates for client certificate validation,<br />allowing different listeners on the same port to enforce different mTLS trust boundaries.<br />When configured on a ListenerPolicy targeting a specific listener (via sectionName),<br />it overrides any Gateway-level mTLS configuration for that listener.<br />When configured on a ListenerPolicy targeting the whole Gateway (no sectionName), it applies to<br />every TLS-terminating listener of the Gateway, including those of attached ListenerSets, and it<br />overrides the Gateway's spec.tls.frontend validation (default and perPort) for those listeners.<br />A ListenerPolicy targeting a specific listener takes precedence over it, even when that policy's CA<br />certificates cannot be fetched: if it requires client certificates the listener fails, otherwise the<br />Gateway's spec.tls.frontend validation applies to the listener.<br />An invalid ListenerPolicy (its Accepted condition is False) with mode Optional overrides nothing: the<br />validation it would have replaced, from a ListenerPolicy targeting the whole Gateway or from the<br />Gateway's spec.tls.frontend, still applies. With mode Require it is still enforced.<br />CA certificate references without a namespace are resolved in the ListenerPolicy's namespace.<br /><br />Security Note: Per-listener CA certificate validation can be bypassed in scenarios where<br />wildcard listeners (e.g., *.example.com) overlap with more specific hostnames on the same port,<br />due to TLS connection coalescing. For deployments with non-overlapping hostnames per listener,<br />this security concern does not apply. See GEP-91 and GEP-3567 for more details.<br />Reference: https://gateway-api.sigs.k8s.io/geps/gep-91/<br />Reference: https://github.com/kubernetes-sigs/gateway-api/issues/3567 |  |  |
 | `proxyProtocol` _[ProxyProtocolConfig](#proxyprotocolconfig)_ | ProxyProtocol configures the PROXY protocol listener filter.<br />By default, when set, Envoy will require connections to include the PROXY<br />protocol header. This behavior can be relaxed by setting<br />allowRequestsWithoutProxyProtocol to true, which allows the listener to<br />also accept connections without the PROXY protocol header.<br />This is commonly used when kgateway is behind a load balancer that preserves client IP information.<br />See here for more information: https://www.envoyproxy.io/docs/envoy/latest/api-v3/extensions/filters/listener/proxy_protocol/v3/proxy_protocol.proto |  |  |
 | `tcpKeepalive` _[TCPKeepalive](#tcpkeepalive)_ | TCPKeepalive configures OS-level TCP keepalive checks for downstream client connections accepted by this listener. |  |  |
 | `perConnectionBufferLimitBytes` _integer_ | PerConnectionBufferLimitBytes sets the per-connection buffer limit for all listeners on the gateway.<br />This controls the maximum size of read and write buffers for new connections.<br />When using Envoy as an edge proxy, configuring the listener buffer limit is important to guard against<br />potential attacks or misconfigured downstreams that could hog the proxy's resources.<br />If unspecified, an implementation-defined default is applied (1MiB).<br />See here for more information: https://www.envoyproxy.io/docs/envoy/latest/api-v3/config/listener/v3/listener.proto#envoy-v3-api-field-config-listener-v3-listener-per-connection-buffer-limit-bytes |  | Minimum: 0 <br /> |
@@ -2749,7 +2812,7 @@ _Appears in:_
 
 | Field | Description | Default | Validation |
 | --- | --- | --- | --- |
-| `tokenBucket` _[TokenBucket](#tokenbucket)_ | TokenBucket configures the local rate limiter's token bucket.<br /><br />Each Envoy pod keeps its own token buckets. The number of buckets depends on<br />the resource that the policy targets:<br />  - HTTPRoute: one bucket for each path match of the route. The maxTokens<br />    value applies to each path match separately, and not to the route as a<br />    whole. Path matches in the same rule also get separate buckets, so adding<br />    a path match to the route increases the total that the route admits. If<br />    the route matches more than one hostname, each hostname also gets its own<br />    bucket for each path match.<br />  - Gateway: one bucket for each generated Envoy route configuration, which<br />    covers one HTTP port or one HTTPS filter chain. All routes and hostnames<br />    on that port or filter chain share the bucket. Listeners on different<br />    ports, and separate HTTPS filter chains, get separate buckets, so the<br />    policy does not enforce a single limit across the whole Gateway.<br />  - HTTP listener (sectionName): one bucket for each hostname on the<br />    listener. Routes that share a hostname share a bucket.<br />  - HTTPS listener (sectionName): one bucket for the listener, which all of<br />    its hostnames share.<br /><br />To enforce one limit across many routes on the same port, target the<br />Gateway. If the Gateway has more than one port or HTTPS filter chain, each<br />one enforces the limit separately. To share the bucket across the replicas<br />of a Gateway, set shareAcrossGateway. |  |  |
+| `tokenBucket` _[TokenBucket](#tokenbucket)_ | TokenBucket configures the local rate limiter's token bucket.<br /><br />Each Envoy pod keeps its own token buckets. The number of buckets depends on<br />the resource that the policy targets:<br />  - HTTPRoute: one bucket for each path match of the route. The maxTokens<br />    value applies to each path match separately, and not to the route as a<br />    whole. Path matches in the same rule also get separate buckets, so adding<br />    a path match to the route increases the total that the route admits. If<br />    the route matches more than one hostname, each hostname also gets its own<br />    bucket for each path match.<br />  - Gateway: one bucket for each generated Envoy route configuration, which<br />    covers one HTTP port or one HTTPS filter chain. All routes and hostnames<br />    on that port or filter chain share the bucket. Listeners on different<br />    ports, and separate HTTPS filter chains, get separate buckets, so the<br />    policy does not enforce a single limit across the whole Gateway.<br />  - HTTP listener (sectionName): one bucket for each hostname on the<br />    listener. Routes that share a hostname share a bucket.<br />  - HTTPS listener (sectionName): one bucket for the listener, which all of<br />    its hostnames share.<br /><br />To enforce one limit across many routes on the same port, target the<br />Gateway. If the Gateway has more than one port or HTTPS filter chain, each<br />one enforces the limit separately. To share the bucket across the replicas<br />of a Gateway, set shareAcrossGateway.<br /><br />Buckets are kept in memory by each Envoy pod and are not persisted. A<br />bucket starts full, with maxTokens tokens, and starts full again whenever<br />the pod restarts or Envoy reloads the configuration that holds the bucket.<br />That configuration is the Envoy route configuration of the HTTP port or<br />HTTPS filter chain, so any change to any route served there reloads it,<br />including a change that another route owner makes to their own HTTPRoute<br />on a shared Gateway. Changes to the listener reload it too.<br />shareAcrossGateway divides the rate between replicas but does not change<br />this. A local rate limit is therefore not a guarantee against other users<br />of the Gateway or across replicas. For limits that must hold, use global,<br />which counts requests in an external rate limit service. |  |  |
 | `percentEnabled` _integer_ | PercentEnabled specifies the percentage of requests for which the rate limiter is enabled. |  | Maximum: 100 <br />Minimum: 0 <br /> |
 | `percentEnforced` _integer_ | PercentEnforced specifies the percentage of requests for which the rate limiter is enforced. |  | Maximum: 100 <br />Minimum: 0 <br /> |
 | `shareAcrossGateway` _boolean_ | ShareAcrossGateway applies the token bucket to the Gateway as a whole rather than to each<br />proxy replica individually. Each replica is given an even share of the bucket based on the<br />current number of replicas of the Gateway, so the configured rate is the total rate admitted<br />by all replicas combined. For example, with tokensPerFill=100 and fillInterval=1s, a Gateway<br />with 4 replicas admits 25 requests per second per gateway. Because the allocation is divided,<br />maxTokens must be greater than or equal to the number of replicas, otherwise no requests are<br />admitted.<br /><br />Defaults to false. |  |  |
@@ -3037,6 +3100,10 @@ _Appears in:_
 | --- | --- | --- | --- |
 | `jwksURI` _[HttpsUri](#httpsuri)_ | JWKSURI specifies the URL that public keys for validating JWTs should be retrieved from.<br />This must be set if the retrieved access or ID token need to be parsed and IssuerURI is not set for discovery.<br />If both IssuerURI and this value are specified, the value discovered from the issuer will *not* be used and this takes precedence.<br />The URL must point to a valid JWKS definition.<br />Refer to https://datatracker.ietf.org/doc/html/rfc7517#section-5 for more details. |  | Pattern: `^https://([a-zA-Z0-9]([a-zA-Z0-9\-]\{0,61\}[a-zA-Z0-9])?\.)*[a-zA-Z0-9]([a-zA-Z0-9\-]\{0,61\}[a-zA-Z0-9])?(:[0-9]\{1,5\})?(/[a-zA-Z0-9\-._~!$&'()*+,;=:@%]*)*/?(\?[a-zA-Z0-9\-._~!$&'()*+,;=:@%/?]*)?$` <br /> |
 | `jwksBackendRef` _[BackendObjectReference](https://gateway-api.sigs.k8s.io/reference/api-spec/main/spec/#backendobjectreference)_ | JWKSBackendRef specifies the backend to use for fetching the JWKS.<br />If not set, the parent OAuth2Provider's BackendRef is used. |  |  |
+| `cacheDuration` _[Duration](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.31/#duration-v1-meta)_ | CacheDuration specifies the duration after which the cached JWKS expires.<br />It applies to the JWKS shared by the access and ID token.<br />If unspecified, Envoy's default cache duration of 10 minutes is used.<br />Envoy truncates the value to whole seconds, so it must be at least 1s. |  | MaxLength: 32 <br />Type: string <br /> |
+| `asyncFetch` _[JWKSAsyncFetch](#jwksasyncfetch)_ | AsyncFetch configures fetching the JWKS asynchronously and caching it on a timer,<br />instead of fetching it on demand during request handling.<br />When unset, each Envoy worker thread fetches and caches its own copy of the JWKS on demand,<br />and requests wait for that fetch whenever the worker's cached copy has expired. |  |  |
+| `retryPolicy` _[JWKSRetryPolicy](#jwksretrypolicy)_ | RetryPolicy configures how the JWKS fetch is retried (with exponential backoff)<br />when the remote JWKS server is unavailable.<br />If unset, a failed fetch is not retried. |  |  |
+| `timeout` _[Duration](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.31/#duration-v1-meta)_ | Timeout for fetching the remote JWKS. If not specified, defaults to 5s. |  | MaxLength: 32 <br />Type: string <br /> |
 | `accessToken` _[OAuth2JWTProcessingConfig](#oauth2jwtprocessingconfig)_ | AccessToken specifies how to process the retrieved access token.<br />This requires the access token cookie to be enabled. Requests missing the token will be rejected.<br />The token will be verified against the provided JWKS.<br />Successfully processed tokens have their payload made available as the 'accessToken' dynamic metadata in the 'envoy.filters.http.jwt_authn' namespace.<br />If omitted, the token will not be attempted to be parsed and verified at all. |  |  |
 | `idToken` _[OAuth2JWTProcessingConfig](#oauth2jwtprocessingconfig)_ | IDToken specifies how to process the retrieved ID token.<br />This requires the ID token cookie to be enabled. Requests missing the token will be rejected.<br />The token will be verified against the provided JWKS.<br />Successfully processed tokens have their payload made available as the 'idToken' dynamic metadata in the 'envoy.filters.http.jwt_authn' namespace.<br />If omitted, the token will not be attempted to be parsed and verified at all. |  |  |
 
@@ -3891,7 +3958,7 @@ _Appears in:_
 
 | Field | Description | Default | Validation |
 | --- | --- | --- | --- |
-| `name` _[HeaderName](#headername)_ | Name defines the name of the header used for session persistence.<br />The client must include this header in subsequent requests to<br />maintain the session. Avoid using the same header name for backends in<br />the same traffic split, as clients lose their session whenever the split<br />switches backends. |  | MaxLength: 256 <br />MinLength: 1 <br />Pattern: `^[A-Za-z0-9!#$%&'*+\-.^_\x60\|~]+$` <br /> |
+| `name` _[HeaderName](#headername)_ | Name defines the name of the header used for session persistence.<br />The client must include this header in subsequent requests to<br />maintain the session. Avoid using the same header name for backends in<br />the same traffic split, as clients lose their session whenever the split<br />switches backends. |  |  |
 
 
 #### SessionPersistenceType
@@ -4107,12 +4174,15 @@ _Appears in:_
 
 | Field | Description | Default | Validation |
 | --- | --- | --- | --- |
-| `secretRef` _[LocalObjectReference](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.31/#localobjectreference-v1-core)_ | Reference to a Secret in the same namespace as the policy. The following data keys are read:<br />  - tls.crt: the client certificate chain, used for mTLS.<br />  - tls.key: the client private key, used for mTLS.<br />  - ca.crt: the root CA used to validate the backend's certificate. If omitted, the<br />    backend's certificate is not verified, and verifySubjectAltNames cannot be used.<br />tls.crt and tls.key must be set together or both omitted. Other keys are ignored. |  |  |
+| `secretRef` _[SecretObjectReference](https://gateway-api.sigs.k8s.io/reference/api-spec/main/spec/#secretobjectreference)_ | Reference to a Secret. If namespace is omitted, the Secret is looked up in the<br />namespace of the policy. A Secret in another namespace requires a ReferenceGrant in<br />that namespace that allows references from this BackendConfigPolicy's namespace.<br />The following data keys are read:<br />  - tls.crt: the client certificate chain, used for mTLS.<br />  - tls.key: the client private key, used for mTLS.<br />  - ca.crt: the root CA used to validate the backend's certificate. If omitted, the<br />    backend's certificate is not verified, and verifySubjectAltNames cannot be used.<br />tls.crt and tls.key must be set together or both omitted. Other keys are ignored. |  |  |
 | `files` _[TLSFiles](#tlsfiles)_ | File paths to certificates local to the proxy. |  |  |
-| `wellKnownCACertificates` _[WellKnownCACertificatesType](https://gateway-api.sigs.k8s.io/reference/api-spec/main/spec/#wellknowncacertificatestype)_ | WellKnownCACertificates specifies whether to use a well-known set of CA<br />certificates for validating the backend's certificate chain. Currently,<br />only the system certificate pool is supported via SDS.<br />When sni is set and verifySubjectAltNames is empty, the certificate must also<br />be valid for the sni.<br />WARNING: If neither sni nor verifySubjectAltNames is set, only the certificate<br />chain is checked, so any certificate issued by a publicly trusted CA is accepted,<br />whatever name it was issued for. Dynamic forward proxy backends are the exception:<br />they always check the certificate against the request's host. |  |  |
+| `wellKnownCACertificates` _[WellKnownCACertificatesType](https://gateway-api.sigs.k8s.io/reference/api-spec/main/spec/#wellknowncacertificatestype)_ | WellKnownCACertificates specifies whether to use a well-known set of CA<br />certificates for validating the backend's certificate chain. Currently,<br />only the system certificate pool is supported via SDS.<br />When verifySubjectAltNames is empty, the certificate must also be valid for<br />the SNI sent: sni, the host's hostname with autoHostSni, or the request's host<br />with autoSni.<br />WARNING: If no SNI is sent and verifySubjectAltNames is not set, only the<br />certificate chain is checked, so any certificate issued by a publicly trusted<br />CA is accepted, whatever name it was issued for. Dynamic forward proxy backends<br />are the exception: they always check the certificate against the request's host. |  |  |
 | `insecureSkipVerify` _boolean_ | InsecureSkipVerify originates TLS but skips verification of the backend's certificate.<br />It can only be set to true; leave it unset to verify the backend's certificate.<br />WARNING: This is an insecure option that should only be used if the risks are understood. |  |  |
-| `sni` _string_ | Sni is the server name sent in the TLS handshake (Server Name Indication).<br />When wellKnownCACertificates is System and verifySubjectAltNames is empty,<br />the backend's certificate must also be valid for this name.<br />For dynamic forward proxy backends, the request's host is sent instead. |  | MinLength: 1 <br /> |
-| `verifySubjectAltNames` _string array_ | Verify that the Subject Alternative Name in the peer certificate is one of the specified values.<br />When using secretRef or files, a root CA (ca.crt or rootCA) must be provided if this option is used.<br />When validating against the system CA certificates and this is empty, the certificate must be valid for sni. |  |  |
+| `sni` _string_ | Sni is the server name sent in the TLS handshake (Server Name Indication).<br />When wellKnownCACertificates is System and verifySubjectAltNames is empty,<br />the backend's certificate must also be valid for this name.<br />For dynamic forward proxy backends, the request's host is sent and checked instead.<br />When autoHostSni or autoSni is set, sni is the fallback for connections<br />that have no other name to send. |  | MinLength: 1 <br /> |
+| `autoHostSni` _boolean_ | AutoHostSni sends each backend host's hostname as the SNI, instead of sni.<br />The hosts of a Static Backend, including the hosts that a priorityGroups<br />Backend gathers from the Static Backends it references, have the hostname<br />they are configured with, so each host, and each health check of that host,<br />is sent its own name. A host with no hostname, such as a Service endpoint,<br />is sent sni; if sni is not set either, no SNI is sent and the certificate is<br />not checked against a name, so set sni as the fallback for such hosts.<br />A host configured by IP address is sent that address; when the certificate is<br />checked against the SNI sent, the check is for a DNS name, so it fails for<br />such a host.<br />autoSni takes precedence for requests.<br />When wellKnownCACertificates is System and verifySubjectAltNames is empty,<br />the backend's certificate must be valid for the name sent. |  |  |
+| `autoSni` _[AutoSni](#autosni)_ | AutoSni sends the request's host (the Host or :authority header), or the<br />value of the header it names, as the SNI on new connections to the backend.<br />It applies to HTTP traffic only, and takes precedence over autoHostSni and sni.<br />Health checks have no request, so they are sent the host's hostname with<br />autoHostSni, or sni.<br />It is part of this policy's TLS config, so it is not applied when a<br />BackendTLSPolicy is attached to the same backend.<br />When wellKnownCACertificates is System and verifySubjectAltNames is empty,<br />the backend's certificate must be valid for the name sent. |  |  |
+| `autoSniSanValidation` _boolean_ | AutoSniSanValidation checks that the backend's certificate is valid for the<br />SNI sent: the host's hostname with autoHostSni, the request's host with<br />autoSni, or sni. It can only be set to true, requires one of sni, autoHostSni<br />or autoSni, and cannot be combined with verifySubjectAltNames.<br />A connection that is sent no SNI (a host with no hostname under autoHostSni<br />when sni is not set) is not checked against a name.<br />When using secretRef or files, a root CA (ca.crt or rootCA) must be provided.<br />When wellKnownCACertificates is System and verifySubjectAltNames is empty,<br />this check is always made. |  |  |
+| `verifySubjectAltNames` _string array_ | Verify that the Subject Alternative Name in the peer certificate is one of the specified values.<br />When using secretRef or files, a root CA (ca.crt or rootCA) must be provided if this option is used.<br />When validating against the system CA certificates and this is empty, the certificate must be valid<br />for the SNI sent. |  |  |
 | `parameters` _[TLSParameters](#tlsparameters)_ | General TLS parameters. See the [envoy docs](https://www.envoyproxy.io/docs/envoy/latest/api-v3/extensions/transport_sockets/tls/v3/common.proto#extensions-transport-sockets-tls-v3-tlsparameters)<br />for more information on the meaning of these values. |  |  |
 | `alpnProtocols` _string array_ | Set Application Level Protocol Negotiation<br />If empty, defaults to ["h2", "http/1.1"]. |  |  |
 | `allowRenegotiation` _boolean_ | Allow Tls renegotiation, the default value is false.<br />TLS renegotiation is considered insecure and shouldn't be used unless absolutely necessary. |  |  |
@@ -4218,6 +4288,8 @@ _Appears in:_
 | `maxPathTagLength` _integer_ | Maximum length of the request path to extract and include in the HttpUrl tag. Used to truncate lengthy request paths to meet the needs of a tracing backend. Default: 256 |  | Minimum: 1 <br /> |
 | `attributes` _[CustomAttribute](#customattribute) array_ | A list of attributes with a unique name to create attributes for the active span. |  | MaxProperties: 2 <br />MinProperties: 1 <br /> |
 | `spawnUpstreamSpan` _boolean_ | Create separate tracing span for each upstream request if true. Defaults to false<br />Link to envoy docs for more info |  |  |
+| `operation` _string_ | Operation is the operation name of the downstream span.<br />It is an Envoy format string, so command operators such as<br />`%REQ(:AUTHORITY)%` may be used; unknown operators are replaced with an empty string.<br />When set, this takes precedence over the route decorator and the<br />`x-envoy-decorator-operation` header.<br />Ref: https://www.envoyproxy.io/docs/envoy/latest/configuration/observability/access_log/usage#command-operators |  | MaxLength: 2048 <br />MinLength: 1 <br /> |
+| `upstreamOperation` _string_ | UpstreamOperation is the operation name of the upstream span.<br />It is an Envoy format string, so command operators such as<br />`%REQ(:AUTHORITY)%` may be used; unknown operators are replaced with an empty string.<br />It requires spawnUpstreamSpan to be true (enforced by validation).<br />Ref: https://www.envoyproxy.io/docs/envoy/latest/configuration/observability/access_log/usage#command-operators |  | MaxLength: 2048 <br />MinLength: 1 <br /> |
 
 
 #### TracingProvider
@@ -4683,6 +4755,14 @@ Common configuration for gRPC access logs. Ref: https://www.envoyproxy.io/docs/e
 |-------|------|-------------|
 | `logName` | string | name of log stream **Required.** |
 
+#### CommonAccessLogHttpService
+
+Common configuration for HTTP access logs. Ref: https://www.envoyproxy.io/docs/envoy/latest/api-v3/config/core/v3/http_service.proto
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `logName` | string | name of log stream **Required.** |
+
 #### CommonGrpcService
 
 Common gRPC service configuration created by setting `envoy_grpc“ as the gRPC client Ref: https://www.envoyproxy.io/docs/envoy/latest/api-v3/config/core/v3/grpc_service.proto#envoy-v3-api-msg-config-core-v3-grpcservice Ref: https://www.envoyproxy.io/docs/envoy/latest/api-v3/config/core/v3/grpc_service.proto#envoy-v3-api-msg-config-core-v3-grpcservice-envoygrpc
@@ -4696,6 +4776,17 @@ Common gRPC service configuration created by setting `envoy_grpc“ as the gRPC 
 | `timeout` | *_metav1.Duration_ | The timeout for the gRPC request. This is the timeout for a specific request |
 | `initialMetadata` | [][HeaderValue](#headervalue) | Additional metadata to include in streams initiated to the GrpcService. This can be used for scenarios in which additional ad hoc authorization headers (e.g. x-foo-bar: baz-key) are to be injected |
 | `retryPolicy` | *[RetryPolicy](#retrypolicy) | Indicates the retry policy for re-establishing the gRPC stream. If max interval is not provided, it will be set to ten times the provided base interval |
+
+#### CommonHttpService
+
+Common HTTP service configuration created by setting `http_service` as the OTLP exporter transport. Ref: https://www.envoyproxy.io/docs/envoy/latest/api-v3/config/core/v3/http_service.proto
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `backendRef` | _gwv1.BackendRef_ | The backend HTTP service. Must have a resolvable hostname: a Kubernetes Service, or, for an external endpoint not fronted by a Kubernetes Service (e.g. a SaaS OTLP collector), a kgateway Backend of type Static. To send the request over TLS with custom CA/SAN/mTLS settings, attach a BackendTLSPolicy or BackendConfigPolicy. **Required.** |
+| `path` | *string | The path to use for the OTLP/HTTP request. Defaults to the standard OTLP path (`/v1/logs` for access logs, `/v1/traces` for tracing). Override this if the collector endpoint is exposed at a different path. |
+| `timeout` | *_metav1.Duration_ | The timeout for the HTTP request. Defaults to 2s if not set. |
+| `requestHeadersToAdd` | [][HeaderValue](#headervalue) | Additional request headers to add to each request sent to the HTTP service. |
 
 #### CustomAttributeMetadata
 
@@ -4966,9 +5057,13 @@ ObjectMetadata contains labels and annotations for metadata overlays.
 
 OpenTelemetryTracingConfig represents the top-level Envoy's OpenTelemetry tracer. See here for more information: https://www.envoyproxy.io/docs/envoy/latest/api-v3/config/trace/v3/opentelemetry.proto.html
 
+**Validation:**
+- ExactlyOneOf=grpcService;httpService
+
 | Field | Type | Description |
 |-------|------|-------------|
-| `grpcService` | [CommonGrpcService](#commongrpcservice) | Send traces to the gRPC service **Required.** |
+| `grpcService` | *[CommonGrpcService](#commongrpcservice) | Send traces to the gRPC service Mutually exclusive with HttpService. |
+| `httpService` | *[CommonHttpService](#commonhttpservice) | Send traces to the HTTP service Mutually exclusive with GrpcService. |
 | `serviceName` | *string | The name for the service. This will be populated in the ResourceSpan Resource attributes Defaults to the envoy cluster name. Ie: `<gateway-name>.<gateway-namespace>` |
 | `resourceDetectors` | [][ResourceDetector](#resourcedetector) | An ordered list of resource detectors. Currently supported values are `EnvironmentResourceDetector` |
 | `sampler` | *[Sampler](#sampler) | Specifies the sampler to be used by the OpenTelemetry tracer. This field can be left empty. In this case, the default Envoy sampling decision is used. Currently supported values are `AlwaysOn` |
